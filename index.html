@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StoryHub - Nền Tảng Đọc & Sáng Tác Truyện Modern</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Tailwind CSS Custom Configuration -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            500: '#10b981',
+                            600: '#059669', // Primary brand color
+                            700: '#047857',
+                        },
+                        secondary: {
+                            500: '#14b8a6', // Secondary brand color
+                        },
+                        parchment: {
+                            bg: '#fbf0d9',
+                            text: '#433422',
+                            border: '#e7d3b1',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        serif: ['Merriweather', 'Georgia', 'serif'],
+                        mono: ['Fira Code', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts & FontAwesome Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Custom Utility Styles -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fafaf9;
+            color: #1e293b;
+            overflow-x: hidden;
+        }
+
+        /* Reader Theme Presets */
+        .theme-light { background-color: #fafaf9; color: #1e293b; }
+        .theme-parchment { background-color: #fbf0d9; color: #433422; }
+        .theme-dark { background-color: #0f172a; color: #e2e8f0; }
+        .theme-midnight { background-color: #064e3b; color: #ecfdf5; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        .dark ::-webkit-scrollbar-thumb { background: #334155; }
+
+        /* Interactive Paragraph Highlight for In-line Commenting */
+        .reader-paragraph {
+            transition: all 0.2s ease-in-out;
+            position: relative;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+        .reader-paragraph:hover {
+            background-color: rgba(5, 150, 105, 0.08);
+            cursor: pointer;
+        }
+        .reader-paragraph.active-paragraph {
+            background-color: rgba(5, 150, 105, 0.18);
+            border-left: 3px solid #059669;
+        }
+        .paragraph-comment-badge {
+            position: absolute;
+            right: -24px;
+            top: 4px;
+            font-size: 0.7rem;
+            background-color: #10b981;
+            color: white;
+            border-radius: 9999px;
+            padding: 1px 6px;
+            cursor: pointer;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+
+        /* Glassmorphism backdrop */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(8px);
+        }
+        .dark .glass-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(8px);
+        }
+
+        /* Pulsing Reading Indicator */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+        .live-dot {
+            animation: pulse-ring 2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col transition-colors duration-300">
+
+    <!-- Toast Message Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+    <!-- Modals Container -->
+    <div id="modal-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <!-- Dynamic Modal Window insertion point -->
+        <div id="modal-content" class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-6 relative overflow-hidden transform transition-all"></div>
+    </div>
+
+    <!-- Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            
+            <!-- Logo & Brand Name -->
+            <div class="flex items-center gap-3 cursor-pointer" onclick="navigateTo('home')">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white shadow-md shadow-emerald-600/20">
+                    <i class="fa-solid fa-book-open text-lg"></i>
+                </div>
+                <div>
+                    <span class="text-xl font-bold bg-gradient-to-r from-emerald-600 to-teal-500 bg-clip-text text-transparent">StoryHub</span>
+                    <span class="text-[10px] font-semibold text-teal-600 dark:text-teal-400 block -mt-1 tracking-widest uppercase">Vibe Reading</span>
+                </div>
+            </div>
+
+            <!-- Navigation Links -->
+            <nav class="hidden md:flex items-center gap-1 font-medium text-slate-600 dark:text-slate-300 text-sm">
+                <button onclick="navigateTo('home')" id="nav-home" class="px-3 py-2 rounded-lg hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors">
+                    <i class="fa-solid fa-house mr-1.5"></i> Trang chủ
+                </button>
+                <button onclick="navigateTo('explore')" id="nav-explore" class="px-3 py-2 rounded-lg hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors">
+                    <i class="fa-solid fa-compass mr-1.5"></i> Khám phá
+                </button>
+                <button onclick="navigateTo('bookshelf')" id="nav-bookshelf" class="px-3 py-2 rounded-lg hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors">
+                    <i class="fa-solid fa-bookmark mr-1.5"></i> Tủ sách
+                </button>
+                <button onclick="navigateTo('studio')" id="nav-studio" class="px-3 py-2 rounded-lg hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors">
+                    <i class="fa-solid fa-feather-pointed mr-1.5"></i> Studio sáng tác
+                </button>
+                <button onclick="navigateTo('admin')" id="nav-admin" class="px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors">
+                    <i class="fa-solid fa-shield-halved mr-1.5"></i> Quản trị
+                </button>
+            </nav>
+
+            <!-- Quick Search Bar -->
+            <div class="hidden lg:flex items-center relative flex-1 max-w-xs">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 text-slate-400 text-sm"></i>
+                <input type="text" id="global-search-input" onkeyup="handleGlobalSearch(event)" placeholder="Tìm tên truyện, tác giả, #tag..." class="w-full pl-9 pr-4 py-1.5 text-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 text-slate-800 dark:text-slate-200 transition-all">
+            </div>
+
+            <!-- User Actions & Wallet -->
+            <div class="flex items-center gap-3">
+                <!-- Xu Token Balance Badge -->
+                <div onclick="openWalletModal()" class="flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-3 py-1 rounded-full cursor-pointer hover:bg-amber-100 transition-all group">
+                    <i class="fa-solid fa-coins text-amber-500 text-sm group-hover:scale-110 transition-transform"></i>
+                    <span id="header-xu-balance" class="font-bold text-amber-700 dark:text-amber-300 text-xs sm:text-sm">500</span>
+                    <span class="text-xs font-semibold text-amber-600 dark:text-amber-400">Xu</span>
+                    <i class="fa-solid fa-plus text-[10px] bg-amber-500 text-white rounded-full w-4 h-4 flex items-center justify-center ml-0.5"></i>
+                </div>
+
+                <!-- Dark Mode Switcher -->
+                <button onclick="toggleDarkMode()" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-600 flex items-center justify-center transition-colors" title="Đổi giao diện">
+                    <i class="fa-solid fa-moon dark:hidden"></i>
+                    <i class="fa-solid fa-sun hidden dark:block text-amber-400"></i>
+                </button>
+
+                <!-- Profile Avatar Dropdown -->
+                <div class="relative">
+                    <button onclick="toggleProfileMenu()" class="flex items-center gap-2 p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none">
+                        <img id="header-user-avatar" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150" alt="Avatar" class="w-9 h-9 rounded-full object-cover border-2 border-emerald-500">
+                    </button>
+                    <!-- Dropdown Menu -->
+                    <div id="profile-dropdown" class="hidden absolute right-0 mt-2 w-56 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-2 z-50 text-sm">
+                        <div class="px-4 py-2 border-b border-slate-100 dark:border-slate-700">
+                            <p id="dropdown-user-name" class="font-semibold text-slate-800 dark:text-slate-100">Abi (Creator)</p>
+                            <p id="dropdown-user-email" class="text-xs text-slate-500 dark:text-slate-400">abi@storyhub.vn</p>
+                        </div>
+                        <a href="javascript:void(0)" onclick="openProfileModal(); toggleProfileMenu()" class="block px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-slate-700"><i class="fa-solid fa-user-pen mr-2 text-emerald-600"></i> Sửa trang cá nhân</a>
+                        <a href="javascript:void(0)" onclick="claimDailyCheckin(); toggleProfileMenu()" class="block px-4 py-2 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-slate-700"><i class="fa-solid fa-calendar-check mr-2 text-amber-500"></i> Điểm danh nhận Xu (+50)</a>
+                        <div class="border-t border-slate-100 dark:border-slate-700 my-1"></div>
+                        <a href="javascript:void(0)" onclick="handleLogout(); toggleProfileMenu()" class="block px-4 py-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700"><i class="fa-solid fa-right-from-bracket mr-2"></i> Đăng xuất</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT VIEW ROUTER CONTAINER -->
+    <main id="app-viewport" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- VIEW 1: HOME PAGE VIEW -->
+        <section id="view-home" class="view-section space-y-10">
+            <!-- Hero Banner Carousel -->
+            <div class="relative rounded-3xl overflow-hidden shadow-2xl bg-slate-900 min-h-[320px] flex items-center text-white p-6 sm:p-10 border border-slate-800">
+                <div class="absolute inset-0 z-0 opacity-40 mix-blend-overlay bg-cover bg-center transition-all duration-700" id="hero-banner-bg" style="background-image: url('https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&q=80&w=1200');"></div>
+                <div class="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-900/80 to-transparent z-0"></div>
+                
+                <div class="relative z-10 max-w-2xl space-y-4">
+                    <span class="inline-flex items-center gap-2 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider backdrop-blur-md">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span> Tác phẩm Nổi Bật v1.0
+                    </span>
+                    <h1 id="hero-title" class="text-3xl sm:text-5xl font-black leading-tight tracking-tight text-white">Vạn Giới Tiên Trụ: Khởi Nguyên</h1>
+                    <p id="hero-synopsis" class="text-slate-300 text-sm sm:text-base line-clamp-3 font-light">
+                        Một thế giới huyền huyễn bao la rực rỡ, nơi linh khí mỏng manh nhưng nhân trí vượt trời. Cùng theo chân thiếu niên bước lên con đường nghịch thiên, giải mã bí ẩn thời cổ đại...
+                    </p>
+                    <div class="flex flex-wrap items-center gap-3 pt-2">
+                        <button onclick="readBook('book-1')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-6 py-2.5 rounded-xl shadow-lg shadow-emerald-600/30 transition-all flex items-center gap-2 text-sm sm:text-base">
+                            <i class="fa-solid fa-book-open"></i> Đọc Ngay Chương 1
+                        </button>
+                        <button onclick="openBookDetail('book-1')" class="bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700 px-5 py-2.5 rounded-xl transition-all text-sm sm:text-base backdrop-blur-md">
+                            <i class="fa-solid fa-circle-info"></i> Chi tiết tác phẩm
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Tags Navigation -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-tags text-emerald-600"></i> Chủ đề được yêu thích
+                    </h3>
+                </div>
+                <div class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none text-sm">
+                    <button onclick="filterByTag('XuyênKhông')" class="px-4 py-1.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200 transition-colors font-medium shrink-0">#XuyênKhông</button>
+                    <button onclick="filterByTag('CổĐại')" class="px-4 py-1.5 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 hover:bg-teal-200 transition-colors font-medium shrink-0">#CổĐại</button>
+                    <button onclick="filterByTag('HuyềnHuyễn')" class="px-4 py-1.5 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 hover:bg-purple-200 transition-colors font-medium shrink-0">#HuyềnHuyễn</button>
+                    <button onclick="filterByTag('ĐôThị')" class="px-4 py-1.5 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 hover:bg-blue-200 transition-colors font-medium shrink-0">#ĐôThị</button>
+                    <button onclick="filterByTag('TrinhThám')" class="px-4 py-1.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 hover:bg-amber-200 transition-colors font-medium shrink-0">#TrinhThám</button>
+                    <button onclick="filterByTag('NgônTình')" class="px-4 py-1.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 hover:bg-rose-200 transition-colors font-medium shrink-0">#NgônTình</button>
+                </div>
+            </div>
+
+            <!-- Featured & Popular Stories Grid -->
+            <div class="space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                    <h2 class="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-fire text-amber-500"></i> Truyện Mới & Mới Cập Nhật
+                    </h2>
+                    <button onclick="navigateTo('explore')" class="text-xs sm:text-sm font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">Xem tất cả <i class="fa-solid fa-chevron-right text-xs"></i></button>
+                </div>
+
+                <div id="home-books-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6">
+                    <!-- Dynamic Books Injection via JS -->
+                </div>
+            </div>
+
+            <!-- Leaderboard / Top Ranking Table -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4">
+                <div class="lg:col-span-2 bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+                    <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-trophy text-amber-500"></i> Bảng Xếp Hạng Đọc Lớn Nhất
+                    </h3>
+                    <div id="home-ranking-list" class="space-y-3">
+                        <!-- Dynamic Ranking Items -->
+                    </div>
+                </div>
+
+                <!-- Daily Check-in & Rewards Widget -->
+                <div class="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl p-6 text-white space-y-4 shadow-lg flex flex-col justify-between">
+                    <div>
+                        <span class="bg-white/20 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">Phần thưởng mỗi ngày</span>
+                        <h3 class="text-2xl font-black mt-2">Nạp Năng Lượng Đọc</h3>
+                        <p class="text-emerald-100 text-xs sm:text-sm mt-1">Đăng nhập mỗi ngày để nhận ngay 50 Xu đọc truyện VIP hoàn toàn miễn phí!</p>
+                    </div>
+                    <div class="bg-white/10 rounded-xl p-4 backdrop-blur-md border border-white/20 text-center space-y-2">
+                        <i class="fa-solid fa-gift text-3xl text-amber-300"></i>
+                        <p class="text-xs font-semibold text-emerald-100">Điểm danh liên tiếp: <span class="font-bold text-white">3 Ngày</span></p>
+                        <button onclick="claimDailyCheckin()" class="w-full py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold rounded-lg text-sm shadow-md transition-all">
+                            Nhận 50 Xu Ngay
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 2: EXPLORE & SEARCH VIEW -->
+        <section id="view-explore" class="view-section hidden space-y-6">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+                <h2 class="text-xl font-bold text-slate-800 dark:text-slate-100">Khám Phá Thư Viện Truyện</h2>
+                
+                <!-- Filter Controls -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Thể loại</label>
+                        <select id="filter-genre" onchange="applyExploreFilters()" class="w-full p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
+                            <option value="all">Tất cả thể loại</option>
+                            <option value="Tiên Hiệp">Tiên Hiệp</option>
+                            <option value="Huyền Huyễn">Huyền Huyễn</option>
+                            <option value="Đô Thị">Đô Thị</option>
+                            <option value="Trinh Thám">Trinh Thám</option>
+                            <option value="Ngôn Tình">Ngôn Tình</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Trạng thái</label>
+                        <select id="filter-status" onchange="applyExploreFilters()" class="w-full p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
+                            <option value="all">Tất cả trạng thái</option>
+                            <option value="ongoing">Đang ra (Ongoing)</option>
+                            <option value="completed">Đã hoàn thành</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Sắp xếp theo</label>
+                        <select id="filter-sort" onchange="applyExploreFilters()" class="w-full p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
+                            <option value="views">Lượt xem nhiều nhất</option>
+                            <option value="rating">Đánh giá cao nhất</option>
+                            <option value="newest">Mới cập nhật</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Từ khóa / Tag</label>
+                        <input type="text" id="filter-keyword" onkeyup="applyExploreFilters()" placeholder="Nhập tên, #tag..." class="w-full p-2.5 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Explore Results Grid -->
+            <div id="explore-books-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6">
+                <!-- Injected via JS -->
+            </div>
+        </section>
+
+        <!-- VIEW 3: BOOK DETAIL VIEW -->
+        <section id="view-book-detail" class="view-section hidden space-y-8">
+            <div id="book-detail-content">
+                <!-- Dynamic Content Loaded Here -->
+            </div>
+        </section>
+
+        <!-- VIEW 4: CUSTOM READER VIEW -->
+        <section id="view-reader" class="view-section hidden transition-all duration-300 min-h-screen -mx-4 sm:-mx-6 lg:-mx-8 p-4 sm:p-8">
+            <!-- Reader Header Toolbar -->
+            <div class="sticky top-16 z-20 glass-panel rounded-2xl shadow-lg border border-slate-200 dark:border-slate-800 p-3 mb-8 flex flex-wrap items-center justify-between gap-3">
+                <button onclick="navigateTo('book-detail', currentReadingBookId)" class="text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-emerald-600 flex items-center gap-2">
+                    <i class="fa-solid fa-arrow-left"></i> Rời đọc
+                </button>
+
+                <span id="reader-chapter-title" class="font-bold text-sm sm:text-base text-slate-800 dark:text-slate-100 truncate max-w-xs sm:max-w-md">
+                    Chương 1: Khởi đầu huyền thoại
+                </span>
+
+                <!-- Reader Controls Menu Buttons -->
+                <div class="flex items-center gap-2">
+                    <!-- TTS Audio Player Toggle -->
+                    <button onclick="toggleTTSSpeech()" id="btn-tts-play" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-volume-high"></i> <span id="tts-btn-text">Nghe đọc (TTS)</span>
+                    </button>
+
+                    <!-- Custom Appearance Settings Button -->
+                    <button onclick="toggleReaderSettings()" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition-colors">
+                        <i class="fa-solid fa-font"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Appearance Preferences Drawer / Panel -->
+            <div id="reader-settings-drawer" class="hidden glass-panel rounded-2xl border border-slate-200 dark:border-slate-700 p-4 mb-6 max-w-2xl mx-auto space-y-4 shadow-xl">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div>
+                        <label class="block font-semibold mb-2">Phông chữ</label>
+                        <div class="flex gap-2">
+                            <button onclick="setReaderFont('font-sans')" class="flex-1 py-1.5 border rounded-lg hover:border-emerald-500 font-sans">Sans</button>
+                            <button onclick="setReaderFont('font-serif')" class="flex-1 py-1.5 border rounded-lg hover:border-emerald-500 font-serif">Serif</button>
+                            <button onclick="setReaderFont('font-mono')" class="flex-1 py-1.5 border rounded-lg hover:border-emerald-500 font-mono">Mono</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold mb-2">Cỡ chữ (<span id="reader-font-size-val">18</span>px)</label>
+                        <input type="range" min="14" max="28" value="18" id="reader-font-size-slider" oninput="changeReaderFontSize(this.value)" class="w-full accent-emerald-600">
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold mb-2">Màu nền & Giao diện</label>
+                        <div class="flex gap-2">
+                            <button onclick="setReaderTheme('theme-light')" class="flex-1 py-2 border border-slate-300 rounded-lg bg-stone-50 text-slate-900 font-medium">Sáng</button>
+                            <button onclick="setReaderTheme('theme-parchment')" class="flex-1 py-2 border border-amber-300 rounded-lg bg-[#fbf0d9] text-[#433422] font-medium">Giấy cũ</button>
+                            <button onclick="setReaderTheme('theme-dark')" class="flex-1 py-2 border border-slate-700 rounded-lg bg-slate-900 text-slate-100 font-medium">Tối</button>
+                            <button onclick="setReaderTheme('theme-midnight')" class="flex-1 py-2 border border-emerald-800 rounded-lg bg-[#064e3b] text-emerald-100 font-medium">Tiên cảnh</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold mb-2">Giãn dòng</label>
+                        <div class="flex gap-2">
+                            <button onclick="setReaderLineHeight('leading-relaxed')" class="flex-1 py-1.5 border rounded-lg">Thưa vừa</button>
+                            <button onclick="setReaderLineHeight('leading-loose')" class="flex-1 py-1.5 border rounded-lg">Rộng</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reader Body Container (Paragraph Content & In-line Comments) -->
+            <div class="max-w-3xl mx-auto space-y-6 text-lg tracking-wide leading-relaxed font-serif" id="reader-content-body">
+                <!-- Dynamic Chapter Paragraphs with click-to-comment features -->
+            </div>
+
+            <!-- In-Line Paragraph Comment Drawer -->
+            <div id="inline-comment-drawer" class="fixed right-0 top-0 bottom-0 w-full sm:w-96 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex flex-col p-4">
+                <div class="flex items-center justify-between border-b pb-3 border-slate-200 dark:border-slate-800">
+                    <h4 class="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-comments text-emerald-600"></i> Bình luận đoạn <span id="inline-p-index">#1</span>
+                    </h4>
+                    <button onclick="closeInlineCommentDrawer()" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"><i class="fa-solid fa-xmark text-lg"></i></button>
+                </div>
+
+                <div id="inline-comments-list" class="flex-1 overflow-y-auto py-4 space-y-3">
+                    <!-- Injected Comments -->
+                </div>
+
+                <!-- Input box for adding paragraph comment -->
+                <div class="border-t pt-3 border-slate-200 dark:border-slate-800 flex gap-2">
+                    <input type="text" id="inline-comment-input" placeholder="Viết cảm nhận về đoạn này..." class="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200">
+                    <button onclick="submitInlineComment()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-semibold">Gửi</button>
+                </div>
+            </div>
+
+            <!-- Chapter Navigation Footer -->
+            <div class="max-w-3xl mx-auto pt-10 pb-16 flex items-center justify-between gap-4 border-t border-slate-200/40 dark:border-slate-800">
+                <button onclick="navigateChapter('prev')" id="btn-prev-chap" class="px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold hover:bg-emerald-600 hover:text-white transition-all text-sm">
+                    <i class="fa-solid fa-chevron-left mr-1"></i> Chương trước
+                </button>
+                <button onclick="navigateChapter('next')" id="btn-next-chap" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold hover:bg-emerald-500 transition-all text-sm shadow-md">
+                    Chương sau <i class="fa-solid fa-chevron-right ml-1"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- VIEW 5: BOOKSHELF & HISTORY VIEW -->
+        <section id="view-bookshelf" class="view-section hidden space-y-6">
+            <div class="border-b border-slate-200 dark:border-slate-800 flex gap-6 font-semibold text-sm">
+                <button onclick="switchBookshelfTab('reading')" id="tab-bs-reading" class="pb-3 border-b-2 border-emerald-600 text-emerald-600">Đang đọc</button>
+                <button onclick="switchBookshelfTab('favorites')" id="tab-bs-favorites" class="pb-3 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">Đã theo dõi</button>
+                <button onclick="switchBookshelfTab('history')" id="tab-bs-history" class="pb-3 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">Lịch sử đọc</button>
+            </div>
+
+            <div id="bookshelf-list-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                <!-- Dynamic Bookshelf Items -->
+            </div>
+        </section>
+
+        <!-- VIEW 6: CREATOR STUDIO & AI WRITING ASSISTANT VIEW -->
+        <section id="view-studio" class="view-section hidden space-y-8">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+                <div>
+                    <h2 class="text-2xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-pen-nib text-emerald-600"></i> Studio Sáng Tác Tác Giả
+                    </h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Không gian viết lách hiện đại tích hợp trợ lý AI Gemini thông minh & Auto-Save.</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="openCreateBookModal()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-xl shadow-md flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i> Tạo Tác Phẩm Mới
+                    </button>
+                </div>
+            </div>
+
+            <!-- Creator Dashboard Stats & Books List -->
+            <div id="studio-overview" class="space-y-6">
+                <!-- Creator Stats Bar -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl font-bold"><i class="fa-solid fa-book"></i></div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-500">Tác phẩm của tôi</p>
+                            <h4 id="stat-my-books" class="text-xl font-black text-slate-800 dark:text-slate-100">1</h4>
+                        </div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl font-bold"><i class="fa-solid fa-eye"></i></div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-500">Tổng lượt đọc</p>
+                            <h4 id="stat-total-views" class="text-xl font-black text-slate-800 dark:text-slate-100">18,420</h4>
+                        </div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-teal-100 text-teal-600 flex items-center justify-center text-xl font-bold"><i class="fa-solid fa-coins"></i></div>
+                        <div>
+                            <p class="text-xs font-semibold text-slate-500">Thu nhập từ VIP (Xu)</p>
+                            <h4 id="stat-earned-xu" class="text-xl font-black text-slate-800 dark:text-slate-100">1,250</h4>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- My Works Table -->
+                <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
+                    <div class="p-4 border-b border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100">
+                        Danh Sách Tác Phẩm
+                    </div>
+                    <div id="studio-books-list" class="divide-y divide-slate-100 dark:divide-slate-700">
+                        <!-- Dynamic Studio Stories -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chapter Editor Interface (Hidden by default until editing a chapter) -->
+            <div id="studio-editor-panel" class="hidden bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 space-y-6 shadow-xl">
+                <div class="flex items-center justify-between border-b pb-4 border-slate-200 dark:border-slate-700">
+                    <div>
+                        <span class="text-xs font-bold text-emerald-600 uppercase tracking-wider" id="editor-book-title-badge">Đang soạn tác phẩm: Vạn Giới Tiên Trụ</span>
+                        <h3 class="text-xl font-bold text-slate-800 dark:text-slate-100" id="editor-chapter-heading">Soạn thảo chương mới</h3>
+                    </div>
+
+                    <!-- Auto-save Draft Status Indicator -->
+                    <div class="flex items-center gap-3">
+                        <span id="auto-save-status" class="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-circle-check text-emerald-500"></i> Đã tự động lưu nháp
+                        </span>
+                        <button onclick="closeChapterEditor()" class="px-3 py-1.5 text-xs bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-200 rounded-lg">Đóng</button>
+                    </div>
+                </div>
+
+                <!-- Chapter Metadata Controls -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Tiêu đề chương</label>
+                        <input type="text" id="editor-chapter-title" oninput="triggerAutoSave()" placeholder="Nhập tiêu đề chương..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Khóa VIP & Giá Xu</label>
+                        <div class="flex items-center gap-2">
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="editor-is-vip" onchange="toggleVipPriceInput()" class="sr-only peer">
+                                <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-emerald-600"></div>
+                            </label>
+                            <input type="number" id="editor-xu-cost" value="10" min="5" max="100" class="w-20 p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-center font-bold" disabled>
+                            <span class="text-xs text-slate-500 font-semibold">Xu</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gemini AI Toolbar Assistant Integration -->
+                <div class="bg-gradient-to-r from-emerald-950 to-slate-900 text-white rounded-xl p-4 space-y-3 shadow-inner border border-emerald-800/50">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-emerald-400 flex items-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Trợ lý Sáng Tác AI Gemini 3 Flash
+                        </span>
+                        <span class="text-[10px] text-slate-400">Tự động gợi ý & hoàn thiện nội dung</span>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 text-xs">
+                        <button onclick="generateAiStoryContent('continue')" class="px-3 py-1.5 bg-emerald-600/80 hover:bg-emerald-600 rounded-lg text-white font-medium flex items-center gap-1">
+                            <i class="fa-solid fa-pen"></i> Viết tiếp đoạn văn
+                        </button>
+                        <button onclick="generateAiStoryContent('outline')" class="px-3 py-1.5 bg-teal-600/80 hover:bg-teal-600 rounded-lg text-white font-medium flex items-center gap-1">
+                            <i class="fa-solid fa-lightbulb"></i> Gợi ý diễn biến tiếp
+                        </button>
+                        <button onclick="generateAiStoryContent('polish')" class="px-3 py-1.5 bg-purple-600/80 hover:bg-purple-600 rounded-lg text-white font-medium flex items-center gap-1">
+                            <i class="fa-solid fa-sparkles"></i> Trau chuốt văn phong
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Chapter Rich Text / Plaintext Editor Box -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Nội dung chương (Tự động lưu sau 5 giây)</label>
+                    <textarea id="editor-chapter-body" oninput="triggerAutoSave()" rows="16" placeholder="Bắt đầu gõ nội dung chương tại đây..." class="w-full p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-serif leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                </div>
+
+                <!-- Save & Publish Buttons -->
+                <div class="flex items-center justify-end gap-3 border-t pt-4 border-slate-200 dark:border-slate-700">
+                    <button onclick="saveChapterDraft()" class="px-5 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold hover:bg-slate-300 text-sm">
+                        Lưu bản nháp
+                    </button>
+                    <button onclick="publishChapter()" class="px-6 py-2 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-500 shadow-lg text-sm">
+                        Xuất bản chương
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 7: ADMIN DASHBOARD VIEW -->
+        <section id="view-admin" class="view-section hidden space-y-6">
+            <div class="flex items-center justify-between border-b pb-4 border-slate-200 dark:border-slate-800">
+                <h2 class="text-2xl font-black text-rose-600 flex items-center gap-2">
+                    <i class="fa-solid fa-shield-halved"></i> Trung Tâm Quản Trị Vận Hành
+                </h2>
+                <span class="text-xs bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 px-3 py-1 rounded-full font-bold">Admin Mode</span>
+            </div>
+
+            <!-- Admin Nav Tabs -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Content Moderation & Reports Queue -->
+                <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+                    <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-triangle-exclamation text-rose-500"></i> Báo cáo vi phạm & Kiểm duyệt
+                    </h3>
+                    <div id="admin-reports-list" class="space-y-3 text-sm">
+                        <!-- Dynamic Reports -->
+                    </div>
+                </div>
+
+                <!-- Sensitive Words Filter Configuration -->
+                <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+                    <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-filter text-amber-500"></i> Cấu hình từ cấm / Nhạy cảm
+                    </h3>
+                    <p class="text-xs text-slate-500">Các từ ngữ này sẽ tự động bị thay thế bằng *** trong bình luận.</p>
+                    <textarea id="admin-sensitive-words" rows="4" class="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 font-mono">lừa đảo, chửi thề, thô tục, cờ bạc, xúc phạm</textarea>
+                    <button onclick="saveSensitiveWords()" class="px-4 py-2 bg-emerald-600 text-white font-semibold rounded-lg text-xs">Cập nhật danh sách</button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-slate-900 text-slate-400 mt-16 border-t border-slate-800 text-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <!-- Brand Info & StoryHub Mission Statement -->
+                <div class="space-y-3">
+                    <div class="flex items-center gap-2 text-white font-bold text-lg">
+                        <i class="fa-solid fa-book-open text-emerald-500"></i> StoryHub
+                    </div>
+                    <p class="text-xs leading-relaxed text-slate-400 italic">
+                        "Nền tảng được xây dựng từ tình yêu dành cho những câu chuyện và chữ nghĩa. Chúng tôi tin rằng mỗi câu chuyện đều chứa đựng một thế giới riêng xứng đáng được lắng nghe và lưu giữ. Với sứ mệnh tạo ra một không gian dịu dàng, tinh gọn và tôn trọng sự sáng tạo, nền tảng ra đời nhằm kết nối những tâm hồn đồng điệu — nơi tác giả tự do thả thả hồn vào trang viết, và độc giả tìm thấy chốn dừng chân bình yên sau những giờ làm việc căng thẳng."
+                    </p>
+                </div>
+
+                <!-- Navigation Quick Links -->
+                <div class="space-y-2">
+                    <h4 class="text-slate-200 font-bold text-xs uppercase tracking-wider">Liên kết nhanh</h4>
+                    <ul class="space-y-1.5 text-xs">
+                        <li><a href="javascript:void(0)" onclick="navigateTo('home')" class="hover:text-emerald-400">Trang chủ</a></li>
+                        <li><a href="javascript:void(0)" onclick="navigateTo('explore')" class="hover:text-emerald-400">Khám phá thư viện</a></li>
+                        <li><a href="javascript:void(0)" onclick="navigateTo('studio')" class="hover:text-emerald-400">Dành cho tác giả Sáng tác</a></li>
+                    </ul>
+                </div>
+
+                <!-- Author Signature & Developer Info -->
+                <div class="space-y-2">
+                    <h4 class="text-slate-200 font-bold text-xs uppercase tracking-wider">Tác giả sản phẩm</h4>
+                    <p class="text-xs">Sáng tạo & Thiết kế bởi: <span class="font-bold text-emerald-400">Abi</span></p>
+                    <p class="text-[11px] text-slate-500">Hệ thống vận hành Serverless trên nền tảng Gemini Canvas v1.0.0 (Production Ready)</p>
+                </div>
+            </div>
+
+            <!-- Copyright Notice -->
+            <div class="border-t border-slate-800 pt-6 text-center text-xs text-slate-500">
+                <p>"© 2026 StoryHub. All rights reserved. Mọi nội dung tác phẩm đăng tải trên nền tảng thuộc quyền sở hữu của tác giả/dịch giả tương ứng. Nghiêm cấm sao chép, phát hành lại dưới mọi hình thức khi chưa có sự đồng ý của tác giả. [Điều khoản dịch vụ] | [Chính sách bảo mật] | [Báo cáo vi phạm bản quyền] | [Liên hệ hỗ trợ]"</p>
+            </div>
+        </div>
+    </footer>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            signInAnonymously, 
+            signInWithCustomToken, 
+            onAuthStateChanged 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            doc, 
+            getDoc, 
+            setDoc, 
+            updateDoc, 
+            onSnapshot, 
+            collection 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // User's Firebase Configuration
+        const firebaseConfig = {
+          apiKey: "AIzaSyC3GRFXcrmqfMT9BbO_ujpOfJrhsREZfSI",
+          authDomain: "ai-trade-25.firebaseapp.com",
+          projectId: "ai-trade-25",
+          storageBucket: "ai-trade-25.firebasestorage.app",
+          messagingSenderId: "840559852584",
+          appId: "1:840559852584:web:0da9c564f0258bc255891d",
+          measurementId: "G-WV2NF10LS0"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'storyhub-app';
+        let currentUser = null;
+
+        const getPublicCollection = (colName) => collection(db, 'artifacts', appId, 'public', 'data', colName);
+        const getPublicDoc = (colName, docId) => doc(db, 'artifacts', appId, 'public', 'data', colName, docId);
+        const getUserDoc = (uid) => doc(db, 'artifacts', appId, 'users', uid, 'profile', 'userData');
+
+        // App Global State
+        window.state = {
+            currentView: 'home',
+            user: {
+                uid: 'user-abi-001',
+                displayName: 'Abi',
+                email: 'abi@storyhub.vn',
+                avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150',
+                role: 'author',
+                xuBalance: 500
+            },
+            books: [],
+            chapters: {},
+            comments: {},
+            userHistory: {},
+            favorites: [],
+            unlockedChapters: ['chap-1-1', 'chap-1-2'],
+            reports: [
+                { id: 'rep-1', target: 'Bình luận #142', reason: 'Nội dung quảng cáo rác', status: 'pending' }
+            ],
+            readerSettings: {
+                fontSize: 18,
+                fontFamily: 'font-serif',
+                theme: 'theme-light',
+                lineHeight: 'leading-relaxed'
+            }
+        };
+
+        let currentReadingBookId = 'book-1';
+        let currentReadingChapterIndex = 0;
+        let selectedParagraphIndex = 1;
+        let bookshelfActiveTab = 'reading';
+        let autoSaveTimer = null;
+        let isSpeaking = false;
+        let currentUtterance = null;
+
+        // Seed Data
+        const initialBooksSeed = [
+            {
+                bookId: 'book-1',
+                title: 'Vạn Giới Tiên Trụ: Khởi Nguyên',
+                authorName: 'Abi',
+                coverUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&q=80&w=600',
+                synopsis: 'Một thế giới huyền huyễn bao la rực rỡ, nơi linh khí mỏng manh nhưng nhân trí vượt trời. Cùng theo chân thiếu niên bước lên con đường nghịch thiên, giải mã bí ẩn thời cổ đại...',
+                genres: ['Tiên Hiệp', 'Huyền Huyễn'],
+                tags: ['XuyênKhông', 'CổĐại', 'HuyềnHuyễn'],
+                status: 'ongoing',
+                viewCount: 18420,
+                rating: 4.9,
+                ratingCount: 312,
+                updatedAt: '10 phút trước'
+            },
+            {
+                bookId: 'book-2',
+                title: 'Trinh Thám Đô Thị: Hồ Sơ Số 09',
+                authorName: 'Minh Vũ',
+                coverUrl: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&q=80&w=600',
+                synopsis: 'Cảnh sát trẻ phát hiện ra những manh mối kỳ lạ đằng sau các vụ án biến mất không dấu vết tại trung tâm thành phố...',
+                genres: ['Trinh Thám', 'Đô Thị'],
+                tags: ['TrinhThám', 'ĐôThị'],
+                status: 'ongoing',
+                viewCount: 9310,
+                rating: 4.7,
+                ratingCount: 180,
+                updatedAt: '1 giờ trước'
+            },
+            {
+                bookId: 'book-3',
+                title: 'Hoàng Cung Trầm Hương',
+                authorName: 'Thanh Nhã',
+                coverUrl: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&q=80&w=600',
+                synopsis: 'Câu chuyện tình yêu đầy sóng gió chốn hoàng cung thời phong kiến, nơi triều đình tranh chấp và tình cảm chân thành thử thách...',
+                genres: ['Ngôn Tình', 'Cổ Đại'],
+                tags: ['NgônTình', 'CổĐại'],
+                status: 'completed',
+                viewCount: 24500,
+                rating: 4.8,
+                ratingCount: 520,
+                updatedAt: 'Hôm qua'
+            }
+        ];
+
+        const initialChaptersSeed = {
+            'book-1': [
+                {
+                    chapterId: 'chap-1-1',
+                    chapterNumber: 1,
+                    title: 'Chương 1: Tiên đài đổ nát',
+                    isPremium: false,
+                    xuCost: 0,
+                    content: `
+                        <p class="reader-paragraph" data-pindex="1">Đêm nay, trăng trên đỉnh núi Vân Lạc mờ nhạt như một vệt sương mù tàn. Gió chướng thổi qua những tán thông cổ thụ, phát ra tiếng rì rào tựa như tiếng thở dài của ngàn năm trước.</p>
+                        <p class="reader-paragraph" data-pindex="2">Thiếu niên ngồi trên phiến đá rêu phong, ngón tay thô ráp khẽ vuốt ve mặt ngọc bội sứt mẻ. Ngọn lửa nhỏ trước mặt bập bùng, soi rõ khuôn mặt gầy gò nhưng ánh mắt ngập tràn vẻ kiên định.</p>
+                        <p class="reader-paragraph" data-pindex="3">"Nghe nói vạn năm trước, nơi này từng là Tiên đài cao ngút mây xanh, nơi chư tiên hội tụ bái cúng Đạo tổ..." Thiếu niên tự thì thầm, giọng nói tan vào đêm lạnh.</p>
+                        <p class="reader-paragraph" data-pindex="4">Đột nhiên, một tiếng nổ trầm đục cất lên từ sâu trong lòng núi. Luồng ánh sáng màu xanh ngọc bích vụt sáng lên bầu trời đêm, xé tan màn sương mù tích tụ bấy lâu!</p>
+                    `
+                },
+                {
+                    chapterId: 'chap-1-2',
+                    chapterNumber: 2,
+                    title: 'Chương 2: Khí vận nghìn năm (VIP)',
+                    isPremium: true,
+                    xuCost: 10,
+                    content: `
+                        <p class="reader-paragraph" data-pindex="1">Luồng linh khí cuồn cuộn như sóng biển gầm rú tuôn ra từ khe nứt lòng đất. Toàn bộ thực vật xung quanh dưới sự nuôi dưỡng của cổ linh khí bắt đầu sinh trưởng ngoạn mục!</p>
+                        <p class="reader-paragraph" data-pindex="2">Thiếu niên nín thở, cảm nhận từng đợt chấn động chạm vào da thịt. Khí hải trong cơ thể vốn đã bế tắc ngắt quãng nhiều năm, lúc này bỗng nhiên rực nóng như chảo lửa!</p>
+                    `
+                }
+            ]
+        };
+
+        const initialCommentsSeed = {
+            'chap-1-1': [
+                { id: 'c1', pIndex: 1, userName: 'Nguyễn Văn A', text: 'Tác giả miêu tả không khí đêm núi đỉnh thật ngầu!', time: '2 giờ trước' },
+                { id: 'c2', pIndex: 4, userName: 'Độc Giả 99', text: 'Chỗ này linh khí bùng phát chuẩn bị có cơ duyên lớn đây!', time: '1 giờ trước' }
+            ]
+        };
+
+        function navigateTo(viewId, payload = null) {
+            window.state.currentView = viewId;
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+
+            const targetView = document.getElementById(`view-${viewId}`);
+            if (targetView) targetView.classList.remove('hidden');
+
+            // Reset navigation active styles
+            ['home', 'explore', 'bookshelf', 'studio', 'admin'].forEach(navKey => {
+                const btn = document.getElementById(`nav-${navKey}`);
+                if (btn) {
+                    if (navKey === viewId) {
+                        btn.classList.add('text-emerald-600', 'bg-emerald-50', 'dark:bg-slate-800');
+                    } else {
+                        btn.classList.remove('text-emerald-600', 'bg-emerald-50', 'dark:bg-slate-800');
+                    }
+                }
+            });
+
+            // Trigger view-specific rendering logic
+            if (viewId === 'home') renderHomeScreen();
+            else if (viewId === 'explore') renderExploreScreen();
+            else if (viewId === 'book-detail' && payload) renderBookDetail(payload);
+            else if (viewId === 'bookshelf') renderBookshelfScreen();
+            else if (viewId === 'studio') renderStudioOverview();
+            else if (viewId === 'admin') renderAdminDashboard();
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function updateUserHeaderInfo() {
+            const balanceEl = document.getElementById('header-xu-balance');
+            if (balanceEl) balanceEl.textContent = window.state.user.xuBalance;
+
+            const nameEl = document.getElementById('dropdown-user-name');
+            if (nameEl) nameEl.textContent = `${window.state.user.displayName} (${window.state.user.role === 'author' ? 'Creator' : 'Độc Giả'})`;
+
+            const emailEl = document.getElementById('dropdown-user-email');
+            if (emailEl) emailEl.textContent = window.state.user.email;
+
+            const avatarEl = document.getElementById('header-user-avatar');
+            if (avatarEl && window.state.user.avatarUrl) avatarEl.src = window.state.user.avatarUrl;
+        }
+
+        function renderHomeScreen() {
+            const grid = document.getElementById('home-books-grid');
+            if (!grid) return;
+
+            grid.innerHTML = window.state.books.map(book => `
+                <div onclick="openBookDetail('${book.bookId}')" class="group bg-white dark:bg-slate-800 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col">
+                    <div class="relative aspect-[3/4] overflow-hidden bg-slate-100 dark:bg-slate-900">
+                        <img src="${book.coverUrl}" alt="${book.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        <span class="absolute top-2 left-2 bg-emerald-600/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-md backdrop-blur-md">
+                            ${book.status === 'ongoing' ? 'Đang ra' : 'Hoàn thành'}
+                        </span>
+                    </div>
+                    <div class="p-3 flex-1 flex flex-col justify-between space-y-2">
+                        <div>
+                            <h4 class="font-bold text-sm text-slate-800 dark:text-slate-100 line-clamp-1 group-hover:text-emerald-600 transition-colors">${book.title}</h4>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${book.authorName}</p>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-700/60 pt-2">
+                            <span class="flex items-center gap-1 text-amber-500 font-bold"><i class="fa-solid fa-star"></i> ${book.rating}</span>
+                            <span><i class="fa-solid fa-eye mr-1"></i>${(book.viewCount / 1000).toFixed(1)}k</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            // Ranking list
+            const rankingList = document.getElementById('home-ranking-list');
+            if (rankingList) {
+                const sorted = [...window.state.books].sort((a, b) => b.viewCount - a.viewCount);
+                rankingList.innerHTML = sorted.map((book, idx) => `
+                    <div onclick="openBookDetail('${book.bookId}')" class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer transition-colors border border-transparent hover:border-slate-200 dark:hover:border-slate-700">
+                        <span class="w-7 h-7 rounded-lg flex items-center justify-center font-black text-sm ${idx === 0 ? 'bg-amber-400 text-slate-900' : idx === 1 ? 'bg-slate-300 text-slate-800' : idx === 2 ? 'bg-amber-700 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${idx + 1}</span>
+                        <img src="${book.coverUrl}" class="w-10 h-14 object-cover rounded-lg shadow-sm">
+                        <div class="flex-1 min-w-0">
+                            <h4 class="font-bold text-sm text-slate-800 dark:text-slate-100 truncate">${book.title}</h4>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">${book.authorName} • ${book.genres.join(', ')}</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 block"><i class="fa-solid fa-eye text-[10px] mr-1"></i>${book.viewCount.toLocaleString()}</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function renderExploreScreen() {
+            const grid = document.getElementById('explore-books-grid');
+            if (!grid) return;
+
+            const genreFilter = document.getElementById('filter-genre')?.value || 'all';
+            const statusFilter = document.getElementById('filter-status')?.value || 'all';
+            const sortFilter = document.getElementById('filter-sort')?.value || 'views';
+            const keyword = document.getElementById('filter-keyword')?.value.toLowerCase().trim() || '';
+
+            let filtered = window.state.books.filter(book => {
+                const matchGenre = genreFilter === 'all' || book.genres.includes(genreFilter);
+                const matchStatus = statusFilter === 'all' || book.status === statusFilter;
+                const matchKeyword = !keyword || 
+                    book.title.toLowerCase().includes(keyword) || 
+                    book.authorName.toLowerCase().includes(keyword) || 
+                    book.tags.some(t => t.toLowerCase().includes(keyword));
+                return matchGenre && matchStatus && matchKeyword;
+            });
+
+            if (sortFilter === 'views') filtered.sort((a, b) => b.viewCount - a.viewCount);
+            else if (sortFilter === 'rating') filtered.sort((a, b) => b.rating - a.rating);
+
+            grid.innerHTML = filtered.map(book => `
+                <div onclick="openBookDetail('${book.bookId}')" class="group bg-white dark:bg-slate-800 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col">
+                    <div class="relative aspect-[3/4] overflow-hidden bg-slate-100 dark:bg-slate-900">
+                        <img src="${book.coverUrl}" alt="${book.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                    </div>
+                    <div class="p-3 flex-1 flex flex-col justify-between space-y-2">
+                        <div>
+                            <h4 class="font-bold text-sm text-slate-800 dark:text-slate-100 line-clamp-1 group-hover:text-emerald-600 transition-colors">${book.title}</h4>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${book.authorName}</p>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-700/60 pt-2">
+                            <span class="flex items-center gap-1 text-amber-500 font-bold"><i class="fa-solid fa-star"></i> ${book.rating}</span>
+                            <span><i class="fa-solid fa-eye mr-1"></i>${(book.viewCount / 1000).toFixed(1)}k</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function applyExploreFilters() {
+            renderExploreScreen();
+        }
+
+        function filterByTag(tag) {
+            const input = document.getElementById('filter-keyword');
+            if (input) input.value = tag;
+            navigateTo('explore');
+        }
+
+        function openBookDetail(bookId) {
+            navigateTo('book-detail', bookId);
+        }
+
+        function renderBookDetail(bookId) {
+            const container = document.getElementById('book-detail-content');
+            if (!container) return;
+
+            const book = window.state.books.find(b => b.bookId === bookId) || window.state.books[0];
+            const chapters = window.state.chapters[book.bookId] || [];
+            const isFav = window.state.favorites.includes(book.bookId);
+
+            container.innerHTML = `
+                <div class="bg-white dark:bg-slate-800 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-700 shadow-xl space-y-8">
+                    <div class="flex flex-col md:flex-row gap-8 items-start">
+                        <img src="${book.coverUrl}" class="w-full md:w-56 aspect-[3/4] object-cover rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 shrink-0">
+                        <div class="flex-1 space-y-4">
+                            <div class="flex flex-wrap items-center gap-2">
+                                ${book.genres.map(g => `<span class="bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 px-3 py-1 rounded-full text-xs font-semibold">${g}</span>`).join('')}
+                                <span class="bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-3 py-1 rounded-full text-xs font-semibold">${book.status === 'ongoing' ? 'Đang ra' : 'Hoàn thành'}</span>
+                            </div>
+
+                            <h1 class="text-2xl sm:text-4xl font-black text-slate-800 dark:text-slate-100">${book.title}</h1>
+                            
+                            <p class="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                                <i class="fa-solid fa-pen-nib text-emerald-600"></i> Tác giả: <span class="font-bold text-slate-700 dark:text-slate-200">${book.authorName}</span>
+                            </p>
+
+                            <div class="flex flex-wrap items-center gap-6 py-3 border-y border-slate-100 dark:border-slate-700 text-sm">
+                                <div><p class="text-xs text-slate-400">Đánh giá</p><p class="font-bold text-amber-500"><i class="fa-solid fa-star mr-1"></i>${book.rating} (${book.ratingCount || 100})</p></div>
+                                <div><p class="text-xs text-slate-400">Lượt đọc</p><p class="font-bold text-slate-800 dark:text-slate-200">${book.viewCount.toLocaleString()}</p></div>
+                                <div><p class="text-xs text-slate-400">Số chương</p><p class="font-bold text-slate-800 dark:text-slate-200">${chapters.length}</p></div>
+                            </div>
+
+                            <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-light">${book.synopsis}</p>
+
+                            <div class="flex flex-wrap items-center gap-3 pt-2">
+                                <button onclick="readBook('${book.bookId}', 0)" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-lg shadow-emerald-600/30 transition-all text-sm flex items-center gap-2">
+                                    <i class="fa-solid fa-book-open"></i> Đọc Ngay Từ Chương 1
+                                </button>
+                                <button onclick="toggleFavorite('${book.bookId}')" class="px-5 py-3 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold rounded-xl text-sm transition-all flex items-center gap-2">
+                                    <i class="${isFav ? 'fa-solid text-rose-500' : 'fa-regular'} fa-heart"></i> ${isFav ? 'Đã Theo Dõi' : 'Theo Dõi'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chapters List Section -->
+                    <div class="space-y-4 pt-6 border-t border-slate-100 dark:border-slate-700">
+                        <h3 class="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                            <i class="fa-solid fa-list-ol text-emerald-600"></i> Danh Sách Chương (${chapters.length})
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            ${chapters.map((chap, idx) => {
+                                const isUnlocked = !chap.isPremium || window.state.unlockedChapters.includes(chap.chapterId);
+                                return `
+                                    <div onclick="handleChapterClick('${book.bookId}', ${idx})" class="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 hover:border-emerald-500 hover:bg-emerald-50/50 dark:hover:bg-slate-700/50 cursor-pointer transition-all">
+                                        <div class="flex items-center gap-3">
+                                            <span class="text-xs font-bold text-slate-400 w-6">#${chap.chapterNumber}</span>
+                                            <span class="text-sm font-semibold text-slate-800 dark:text-slate-200">${chap.title}</span>
+                                        </div>
+                                        <div>
+                                            ${chap.isPremium ? (
+                                                isUnlocked ? '<span class="text-xs font-bold text-emerald-600 bg-emerald-100 dark:bg-emerald-950 px-2 py-1 rounded-md">Đã Mở</span>' :
+                                                `<span class="text-xs font-bold text-amber-700 bg-amber-100 dark:bg-amber-950 px-2 py-1 rounded-md flex items-center gap-1"><i class="fa-solid fa-lock text-[10px]"></i> ${chap.xuCost} Xu</span>`
+                                            ) : '<span class="text-xs text-slate-400">Miễn phí</span>'}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function handleChapterClick(bookId, chapIndex) {
+            const chaps = window.state.chapters[bookId] || [];
+            const chap = chaps[chapIndex];
+            if (!chap) return;
+
+            if (chap.isPremium && !window.state.unlockedChapters.includes(chap.chapterId)) {
+                openUnlockVipModal(bookId, chapIndex);
+            } else {
+                readBook(bookId, chapIndex);
+            }
+        }
+
+        function openUnlockVipModal(bookId, chapIndex) {
+            const chaps = window.state.chapters[bookId] || [];
+            const chap = chaps[chapIndex];
+            if (!chap) return;
+
+            const content = document.getElementById('modal-content');
+            const backdrop = document.getElementById('modal-backdrop');
+
+            content.innerHTML = `
+                <div class="text-center space-y-4">
+                    <div class="w-16 h-16 rounded-full bg-amber-100 text-amber-500 flex items-center justify-center text-2xl mx-auto shadow-inner">
+                        <i class="fa-solid fa-lock"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-800 dark:text-slate-100">Mở Khóa Chương VIP</h3>
+                    <p class="text-xs text-slate-500">Bạn đang chuẩn bị mở khóa <strong>${chap.title}</strong></p>
+                    
+                    <div class="bg-slate-50 dark:bg-slate-900 p-4 rounded-xl space-y-2 border border-slate-200 dark:border-slate-700">
+                        <div class="flex justify-between text-xs text-slate-600 dark:text-slate-400">
+                            <span>Giá mở khóa:</span>
+                            <span class="font-bold text-amber-600">${chap.xuCost} Xu</span>
+                        </div>
+                        <div class="flex justify-between text-xs text-slate-600 dark:text-slate-400">
+                            <span>Số Xu hiện có của bạn:</span>
+                            <span class="font-bold text-emerald-600">${window.state.user.xuBalance} Xu</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 pt-2">
+                        <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">Hủy bỏ</button>
+                        <button onclick="confirmUnlockChapter('${bookId}', ${chapIndex}, '${chap.chapterId}', ${chap.xuCost})" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-900 text-xs font-bold shadow-md">Xác Nhận Mở Khóa</button>
+                    </div>
+                </div>
+            `;
+            backdrop.classList.remove('hidden');
+        }
+
+        function readBook(bookId, chapIndex = 0) {
+            currentReadingBookId = bookId;
+            currentReadingChapterIndex = chapIndex;
+            window.state.userHistory[bookId] = chapIndex;
+
+            openReaderView(bookId);
+            navigateTo('reader');
+        }
+
+        function openReaderView(bookId) {
+            const chaps = window.state.chapters[bookId] || [];
+            const chap = chaps[currentReadingChapterIndex];
+            if (!chap) return;
+
+            document.getElementById('reader-chapter-title').textContent = chap.title;
+            const bodyEl = document.getElementById('reader-content-body');
+
+            bodyEl.innerHTML = chap.content;
+
+            // Add paragraph click listeners
+            bodyEl.querySelectorAll('.reader-paragraph').forEach(p => {
+                const pIndex = parseInt(p.dataset.pindex || '1');
+                const commentCount = (window.state.comments[chap.chapterId] || []).filter(c => c.pIndex === pIndex).length;
+
+                if (commentCount > 0) {
+                    const badge = document.createElement('span');
+                    badge.className = 'paragraph-comment-badge';
+                    badge.innerHTML = `<i class="fa-solid fa-comment text-[9px] mr-1"></i>${commentCount}`;
+                    badge.onclick = (e) => {
+                        e.stopPropagation();
+                        openInlineCommentDrawer(pIndex);
+                    };
+                    p.style.position = 'relative';
+                    p.appendChild(badge);
+                }
+
+                p.onclick = () => {
+                    bodyEl.querySelectorAll('.reader-paragraph').forEach(el => el.classList.remove('active-paragraph'));
+                    p.classList.add('active-paragraph');
+                    openInlineCommentDrawer(pIndex);
+                };
+            });
+
+            // Update prev/next buttons
+            document.getElementById('btn-prev-chap').disabled = currentReadingChapterIndex === 0;
+            document.getElementById('btn-next-chap').disabled = currentReadingChapterIndex === chaps.length - 1;
+        }
+
+        function openInlineCommentDrawer(pIndex) {
+            selectedParagraphIndex = pIndex;
+            document.getElementById('inline-p-index').textContent = `#${pIndex}`;
+            const chaps = window.state.chapters[currentReadingBookId] || [];
+            const chap = chaps[currentReadingChapterIndex];
+            renderInlineComments(chap.chapterId, pIndex);
+
+            document.getElementById('inline-comment-drawer').classList.remove('translate-x-full');
+        }
+
+        function closeInlineCommentDrawer() {
+            document.getElementById('inline-comment-drawer').classList.add('translate-x-full');
+        }
+
+        function renderInlineComments(chapId, pIndex) {
+            const listEl = document.getElementById('inline-comments-list');
+            const allComments = window.state.comments[chapId] || [];
+            const filtered = allComments.filter(c => c.pIndex === pIndex);
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Chưa có bình luận nào ở đoạn này. Hãy là người đầu tiên!</p>`;
+                return;
+            }
+
+            listEl.innerHTML = filtered.map(c => `
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs space-y-1 border border-slate-200 dark:border-slate-700">
+                    <div class="flex items-center justify-between font-bold text-slate-700 dark:text-slate-300">
+                        <span>${c.userName}</span>
+                        <span class="text-[10px] text-slate-400 font-normal">${c.time}</span>
+                    </div>
+                    <p class="text-slate-600 dark:text-slate-300 leading-relaxed">${c.text}</p>
+                </div>
+            `).join('');
+        }
+
+        function toggleTTSSpeech() {
+            if (!('speechSynthesis' in window)) {
+                showToast('Trình duyệt của bạn không hỗ trợ đọc TTS!', 'error');
+                return;
+            }
+
+            const btnText = document.getElementById('tts-btn-text');
+
+            if (isSpeaking) {
+                window.speechSynthesis.cancel();
+                isSpeaking = false;
+                if (btnText) btnText.textContent = 'Nghe đọc (TTS)';
+                showToast('Đã dừng phát âm thanh', 'info');
+            } else {
+                const text = document.getElementById('reader-content-body').innerText;
+                currentUtterance = new SpeechSynthesisUtterance(text);
+                currentUtterance.lang = 'vi-VN';
+                currentUtterance.onend = () => {
+                    isSpeaking = false;
+                    if (btnText) btnText.textContent = 'Nghe đọc (TTS)';
+                };
+
+                window.speechSynthesis.speak(currentUtterance);
+                isSpeaking = true;
+                if (btnText) btnText.textContent = 'Đang phát... (Bấm dừng)';
+                showToast('Đang phát giọng đọc trí tuệ nhân tạo...', 'success');
+            }
+        }
+
+        function toggleReaderSettings() {
+            const drawer = document.getElementById('reader-settings-drawer');
+            drawer.classList.toggle('hidden');
+        }
+
+        function setReaderFont(fontClass) {
+            const body = document.getElementById('reader-content-body');
+            body.className = body.className.replace(/font-(sans|serif|mono)/g, '') + ' ' + fontClass;
+        }
+
+        function changeReaderFontSize(val) {
+            document.getElementById('reader-font-size-val').textContent = val;
+            document.getElementById('reader-content-body').style.fontSize = `${val}px`;
+        }
+
+        function setReaderTheme(themeClass) {
+            const readerView = document.getElementById('view-reader');
+            readerView.className = readerView.className.replace(/theme-(light|parchment|dark|midnight)/g, '') + ' ' + themeClass;
+        }
+
+        function navigateChapter(dir) {
+            const chaps = window.state.chapters[currentReadingBookId] || [];
+            if (dir === 'next' && currentReadingChapterIndex < chaps.length - 1) {
+                handleChapterClick(currentReadingBookId, currentReadingChapterIndex + 1);
+            } else if (dir === 'prev' && currentReadingChapterIndex > 0) {
+                handleChapterClick(currentReadingBookId, currentReadingChapterIndex - 1);
+            }
+        }
+
+        function renderBookshelfScreen() {
+            const grid = document.getElementById('bookshelf-list-grid');
+            if (!grid) return;
+
+            let booksToDisplay = [];
+            if (bookshelfActiveTab === 'reading') {
+                const bookIds = Object.keys(window.state.userHistory);
+                booksToDisplay = window.state.books.filter(b => bookIds.includes(b.bookId));
+            } else if (bookshelfActiveTab === 'favorites') {
+                booksToDisplay = window.state.books.filter(b => window.state.favorites.includes(b.bookId));
+            } else {
+                booksToDisplay = window.state.books;
+            }
+
+            if (booksToDisplay.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-400 text-sm">Chưa có tác phẩm nào trong danh sách này.</div>`;
+                return;
+            }
+
+            grid.innerHTML = booksToDisplay.map(book => `
+                <div onclick="openBookDetail('${book.bookId}')" class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 flex gap-4 cursor-pointer hover:shadow-md transition-shadow">
+                    <img src="${book.coverUrl}" class="w-16 h-22 object-cover rounded-xl shadow-sm">
+                    <div class="flex-1 min-w-0 flex flex-col justify-between">
+                        <div>
+                            <h4 class="font-bold text-sm text-slate-800 dark:text-slate-100 truncate">${book.title}</h4>
+                            <p class="text-xs text-slate-500">${book.authorName}</p>
+                        </div>
+                        <button onclick="event.stopPropagation(); readBook('${book.bookId}', 0)" class="px-3 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold w-fit">Đọc tiếp</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function switchBookshelfTab(tab) {
+            bookshelfActiveTab = tab;
+            ['reading', 'favorites', 'history'].forEach(t => {
+                const btn = document.getElementById(`tab-bs-${t}`);
+                if (btn) {
+                    if (t === tab) btn.className = 'pb-3 border-b-2 border-emerald-600 text-emerald-600 font-semibold text-sm';
+                    else btn.className = 'pb-3 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 font-semibold text-sm';
+                }
+            });
+            renderBookshelfScreen();
+        }
+
+        function toggleFavorite(bookId) {
+            const idx = window.state.favorites.indexOf(bookId);
+            if (idx > -1) {
+                window.state.favorites.splice(idx, 1);
+                showToast('Đã bỏ theo dõi tác phẩm', 'info');
+            } else {
+                window.state.favorites.push(bookId);
+                showToast('Đã thêm tác phẩm vào Tủ sách theo dõi!', 'success');
+            }
+            renderBookDetail(bookId);
+            syncUserToFirestore();
+        }
+
+        function renderStudioOverview() {
+            const myBooksList = document.getElementById('studio-books-list');
+            if (!myBooksList) return;
+
+            const myBooks = window.state.books.filter(b => b.authorName === window.state.user.displayName || b.bookId === 'book-1');
+            document.getElementById('stat-my-books').textContent = myBooks.length;
+
+            myBooksList.innerHTML = myBooks.map(book => `
+                <div class="p-4 flex items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <img src="${book.coverUrl}" class="w-10 h-14 object-cover rounded-lg">
+                        <div>
+                            <h4 class="font-bold text-sm text-slate-800 dark:text-slate-100">${book.title}</h4>
+                            <p class="text-xs text-slate-500">${(window.state.chapters[book.bookId] || []).length} Chương • ${book.viewCount.toLocaleString()} lượt đọc</p>
+                        </div>
+                    </div>
+                    <button onclick="openChapterEditor('${book.bookId}')" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-emerald-600 hover:text-white rounded-xl text-xs font-semibold transition-colors">
+                        <i class="fa-solid fa-plus mr-1"></i> Thêm chương
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function openChapterEditor(bookId = 'book-1') {
+            document.getElementById('studio-overview').classList.add('hidden');
+            document.getElementById('studio-editor-panel').classList.remove('hidden');
+        }
+
+        function closeChapterEditor() {
+            document.getElementById('studio-editor-panel').classList.add('hidden');
+            document.getElementById('studio-overview').classList.remove('hidden');
+        }
+
+        function triggerAutoSave() {
+            const status = document.getElementById('auto-save-status');
+            if (status) status.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-500"></i> Đang lưu nháp...`;
+
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = setTimeout(() => {
+                saveChapterDraft();
+            }, 3000);
+        }
+
+        function saveChapterDraft() {
+            const status = document.getElementById('auto-save-status');
+            if (status) status.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-500"></i> Đã tự động lưu nháp`;
+        }
+
+        function toggleVipPriceInput() {
+            const isVip = document.getElementById('editor-is-vip').checked;
+            document.getElementById('editor-xu-cost').disabled = !isVip;
+        }
+
+        function generateAiStoryContent(mode) {
+            const body = document.getElementById('editor-chapter-body');
+            showToast('Gemini AI đang sinh ý tưởng...', 'info');
+
+            setTimeout(() => {
+                if (mode === 'continue') {
+                    body.value += `\n\n[AI Gemini Gợi Ý]: Bất ngờ, một luồng kình phong xé gió lao tới từ phía bóng tối. Thiếu niên né người trong gang tấc, ngón tay khẽ xiết chặt thanh đoản đao gỉ sét...`;
+                } else if (mode === 'outline') {
+                    body.value += `\n\n[Gợi Ý Diễn Biến Tiếp Theo]:\n1. Thiếu niên phát hiện bí mật ẩn sau Tiên đài cổ.\n2. Gặp gỡ nhân vật bí ẩn bị phong ấn 500 năm.\n3. Nhận nhiệm vụ thu thập 7 mảnh Đạo ngọc.`;
+                } else if (mode === 'polish') {
+                    showToast('Đã trau chuốt văn phong thành công!', 'success');
+                }
+                triggerAutoSave();
+            }, 1000);
+        }
+
+        function renderAdminDashboard() {
+            const reportsEl = document.getElementById('admin-reports-list');
+            if (!reportsEl) return;
+
+            reportsEl.innerHTML = window.state.reports.map(rep => `
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                    <div>
+                        <p class="font-bold text-slate-800 dark:text-slate-200">${rep.target}</p>
+                        <p class="text-xs text-rose-500 font-semibold">${rep.reason}</p>
+                    </div>
+                    <button onclick="dismissReport('${rep.id}')" class="px-3 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold">Đã xử lý</button>
+                </div>
+            `).join('');
+        }
+
+        function dismissReport(repId) {
+            window.state.reports = window.state.reports.filter(r => r.id !== repId);
+            renderAdminDashboard();
+            showToast('Đã bỏ qua / xử lý báo cáo!', 'success');
+        }
+
+        function saveSensitiveWords() {
+            showToast('Cập nhật danh sách từ cấm thành công!', 'success');
+        }
+
+        function openWalletModal() {
+            const content = document.getElementById('modal-content');
+            const backdrop = document.getElementById('modal-backdrop');
+
+            content.innerHTML = `
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between border-b pb-3 border-slate-200 dark:border-slate-700">
+                        <h3 class="font-bold text-lg text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                            <i class="fa-solid fa-coins text-amber-500"></i> Nạp Xu Đọc Truyện
+                        </h3>
+                        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 text-sm">
+                        <div onclick="topUpXu(100)" class="p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center space-y-1 hover:bg-emerald-50/50">
+                            <p class="font-bold text-amber-500 text-lg">+100 Xu</p>
+                            <p class="text-xs text-slate-500">20.000 VNĐ</p>
+                        </div>
+                        <div onclick="topUpXu(500)" class="p-4 rounded-xl border-2 border-emerald-500 cursor-pointer text-center space-y-1 bg-emerald-50/30">
+                            <span class="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold">Phổ biến</span>
+                            <p class="font-bold text-amber-500 text-lg">+500 Xu</p>
+                            <p class="text-xs text-slate-500">100.000 VNĐ</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            backdrop.classList.remove('hidden');
+        }
+
+        function openProfileModal() {
+            showToast('Trang cá nhân đã được cập nhật!', 'info');
+        }
+
+        function closeModal() {
+            document.getElementById('modal-backdrop').classList.add('hidden');
+        }
+
+        function toggleProfileMenu() {
+            const menu = document.getElementById('profile-dropdown');
+            menu.classList.toggle('hidden');
+        }
+
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgColor = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-slate-800';
+            toast.className = `${bgColor} text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 transition-all transform translate-y-2 opacity-0`;
+            toast.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-circle-check' : 'fa-circle-info'}"></i> ${message}`;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function handleGlobalSearch(e) {
+            if (e.key === 'Enter') {
+                const keyword = e.target.value.trim();
+                if (keyword) {
+                    const filterInput = document.getElementById('filter-keyword');
+                    if (filterInput) filterInput.value = keyword;
+                    navigateTo('explore');
+                }
+            }
+        }
+
+        async function initAuthAndFirestore() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (err) {
+                console.warn('Auth fallback:', err);
+            }
+
+            onAuthStateChanged(auth, async (user) => {
+                if (!user) return;
+                currentUser = user;
+                window.state.user.uid = user.uid;
+
+                // Sync User Profile
+                const userRef = getUserDoc(user.uid);
+                try {
+                    const snap = await getDoc(userRef);
+                    if (snap.exists()) {
+                        const userData = snap.data();
+                        window.state.user.xuBalance = userData.xuBalance ?? 500;
+                        window.state.unlockedChapters = userData.unlockedChapters || ['chap-1-1', 'chap-1-2'];
+                        window.state.favorites = userData.favorites || [];
+                    } else {
+                        await setDoc(userRef, {
+                            uid: user.uid,
+                            displayName: window.state.user.displayName,
+                            xuBalance: 500,
+                            unlockedChapters: window.state.unlockedChapters,
+                            favorites: []
+                        });
+                    }
+                } catch (e) {
+                    console.error('User doc fetch error:', e);
+                }
+                updateUserHeaderInfo();
+
+                setupRealtimeListeners();
+            });
+        }
+
+        function setupRealtimeListeners() {
+            if (!currentUser) return;
+
+            // 1. Books listener
+            const booksCol = getPublicCollection('books');
+            onSnapshot(booksCol, async (snapshot) => {
+                if (snapshot.empty) {
+                    for (const b of initialBooksSeed) {
+                        await setDoc(getPublicDoc('books', b.bookId), b);
+                    }
+                    for (const [bId, chaps] of Object.entries(initialChaptersSeed)) {
+                        for (const chap of chaps) {
+                            await setDoc(getPublicDoc('chapters', chap.chapterId), { ...chap, bookId: bId });
+                        }
+                    }
+                } else {
+                    const loadedBooks = [];
+                    snapshot.forEach(d => loadedBooks.push(d.data()));
+                    window.state.books = loadedBooks;
+                    renderHomeScreen();
+                    renderExploreScreen();
+                    renderBookshelfScreen();
+                    renderStudioOverview();
+                }
+            }, (err) => console.error('Books snapshot error:', err));
+
+            // 2. Chapters listener
+            const chaptersCol = getPublicCollection('chapters');
+            onSnapshot(chaptersCol, (snapshot) => {
+                const chaptersMap = {};
+                snapshot.forEach(d => {
+                    const data = d.data();
+                    if (!chaptersMap[data.bookId]) chaptersMap[data.bookId] = [];
+                    chaptersMap[data.bookId].push(data);
+                });
+                for (const bId in chaptersMap) {
+                    chaptersMap[bId].sort((a, b) => a.chapterNumber - b.chapterNumber);
+                }
+                if (Object.keys(chaptersMap).length > 0) {
+                    window.state.chapters = chaptersMap;
+                }
+            }, (err) => console.error('Chapters snapshot error:', err));
+
+            // 3. Comments listener
+            const commentsCol = getPublicCollection('comments');
+            onSnapshot(commentsCol, (snapshot) => {
+                const commentsMap = {};
+                snapshot.forEach(d => {
+                    const data = d.data();
+                    if (!commentsMap[data.chapterId]) commentsMap[data.chapterId] = [];
+                    commentsMap[data.chapterId].push(data);
+                });
+                if (Object.keys(commentsMap).length > 0) {
+                    window.state.comments = commentsMap;
+                }
+            }, (err) => console.error('Comments snapshot error:', err));
+        }
+
+        async function syncUserToFirestore() {
+            if (!currentUser) return;
+            try {
+                await updateDoc(getUserDoc(currentUser.uid), {
+                    xuBalance: window.state.user.xuBalance,
+                    unlockedChapters: window.state.unlockedChapters,
+                    favorites: window.state.favorites
+                });
+            } catch (err) {
+                console.error('Error syncing user state:', err);
+            }
+        }
+
+        window.topUpXu = function(amount) {
+            window.state.user.xuBalance += amount;
+            updateUserHeaderInfo();
+            closeModal();
+            showToast(`Nạp thành công ${amount} Xu vào tài khoản!`, 'success');
+            syncUserToFirestore();
+        };
+
+        window.claimDailyCheckin = function() {
+            window.state.user.xuBalance += 50;
+            updateUserHeaderInfo();
+            showToast('Điểm danh thành công! Bạn nhận được +50 Xu thưởng.', 'success');
+            syncUserToFirestore();
+        };
+
+        window.confirmUnlockChapter = async function(bookId, chapIndex, chapId, cost) {
+            if (window.state.user.xuBalance < cost) {
+                showToast('Không đủ Xu! Vui lòng nạp thêm Xu.', 'error');
+                openWalletModal();
+                return;
+            }
+
+            window.state.user.xuBalance -= cost;
+            window.state.unlockedChapters.push(chapId);
+            updateUserHeaderInfo();
+            closeModal();
+            showToast('Mở khóa chương VIP thành công!', 'success');
+            await syncUserToFirestore();
+            readBook(bookId, chapIndex);
+        };
+
+        window.submitInlineComment = async function() {
+            const input = document.getElementById('inline-comment-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const chaps = window.state.chapters[currentReadingBookId] || [];
+            const chap = chaps[currentReadingChapterIndex];
+
+            const newComment = {
+                id: 'c_' + Date.now(),
+                chapterId: chap.chapterId,
+                pIndex: selectedParagraphIndex,
+                userName: window.state.user.displayName,
+                text: text,
+                time: 'Vừa xong'
+            };
+
+            if (!window.state.comments[chap.chapterId]) window.state.comments[chap.chapterId] = [];
+            window.state.comments[chap.chapterId].push(newComment);
+
+            input.value = '';
+            renderInlineComments(chap.chapterId, selectedParagraphIndex);
+            openReaderView(currentReadingBookId);
+            showToast('Đã đăng bình luận đoạn!', 'success');
+
+            if (currentUser) {
+                try {
+                    await setDoc(getPublicDoc('comments', newComment.id), newComment);
+                } catch (e) {
+                    console.error('Failed to post comment to Firestore:', e);
+                }
+            }
+        };
+
+        window.publishChapter = async function() {
+            const title = document.getElementById('editor-chapter-title').value.trim();
+            const body = document.getElementById('editor-chapter-body').value.trim();
+
+            if (!title || !body) {
+                showToast('Vui lòng nhập đầy đủ tiêu đề và nội dung!', 'error');
+                return;
+            }
+
+            const formattedContent = body.split('\n\n').map((p, idx) => `<p class="reader-paragraph" data-pindex="${idx+1}">${p}</p>`).join('');
+
+            const newChap = {
+                chapterId: 'chap-1-' + Date.now(),
+                bookId: 'book-1',
+                chapterNumber: (window.state.chapters['book-1'] || []).length + 1,
+                title: title,
+                isPremium: document.getElementById('editor-is-vip').checked,
+                xuCost: parseInt(document.getElementById('editor-xu-cost').value) || 10,
+                content: formattedContent
+            };
+
+            if (!window.state.chapters['book-1']) window.state.chapters['book-1'] = [];
+            window.state.chapters['book-1'].push(newChap);
+
+            showToast('Xuất bản chương mới thành công!', 'success');
+            closeChapterEditor();
+            renderStudioOverview();
+
+            if (currentUser) {
+                try {
+                    await setDoc(getPublicDoc('chapters', newChap.chapterId), newChap);
+                } catch (e) {
+                    console.error('Failed to publish chapter to Firestore:', e);
+                }
+            }
+        };
+
+        window.navigateTo = navigateTo;
+        window.updateUserHeaderInfo = updateUserHeaderInfo;
+        window.renderHomeScreen = renderHomeScreen;
+        window.renderExploreScreen = renderExploreScreen;
+        window.applyExploreFilters = applyExploreFilters;
+        window.filterByTag = filterByTag;
+        window.openBookDetail = openBookDetail;
+        window.renderBookDetail = renderBookDetail;
+        window.handleChapterClick = handleChapterClick;
+        window.openUnlockVipModal = openUnlockVipModal;
+        window.readBook = readBook;
+        window.openReaderView = openReaderView;
+        window.openInlineCommentDrawer = openInlineCommentDrawer;
+        window.closeInlineCommentDrawer = closeInlineCommentDrawer;
+        window.renderInlineComments = renderInlineComments;
+        window.toggleTTSSpeech = toggleTTSSpeech;
+        window.toggleReaderSettings = toggleReaderSettings;
+        window.setReaderFont = setReaderFont;
+        window.changeReaderFontSize = changeReaderFontSize;
+        window.setReaderTheme = setReaderTheme;
+        window.navigateChapter = navigateChapter;
+        window.renderBookshelfScreen = renderBookshelfScreen;
+        window.switchBookshelfTab = switchBookshelfTab;
+        window.toggleFavorite = toggleFavorite;
+        window.renderStudioOverview = renderStudioOverview;
+        window.openChapterEditor = openChapterEditor;
+        window.closeChapterEditor = closeChapterEditor;
+        window.triggerAutoSave = triggerAutoSave;
+        window.toggleVipPriceInput = toggleVipPriceInput;
+        window.generateAiStoryContent = generateAiStoryContent;
+        window.saveChapterDraft = saveChapterDraft;
+        window.renderAdminDashboard = renderAdminDashboard;
+        window.dismissReport = dismissReport;
+        window.saveSensitiveWords = saveSensitiveWords;
+        window.openWalletModal = openWalletModal;
+        window.openProfileModal = openProfileModal;
+        window.closeModal = closeModal;
+        window.toggleProfileMenu = toggleProfileMenu;
+        window.toggleDarkMode = toggleDarkMode;
+        window.showToast = showToast;
+        window.handleGlobalSearch = handleGlobalSearch;
+
+        window.onload = function() {
+            window.state.books = initialBooksSeed;
+            window.state.chapters = initialChaptersSeed;
+            window.state.comments = initialCommentsSeed;
+
+            renderHomeScreen();
+            renderExploreScreen();
+            renderBookshelfScreen();
+            renderStudioOverview();
+            renderAdminDashboard();
+            updateUserHeaderInfo();
+
+            navigateTo('home');
+            initAuthAndFirestore();
+        };
+    </script>
+</body>
+</html>
